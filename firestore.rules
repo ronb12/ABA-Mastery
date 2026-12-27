@@ -162,8 +162,38 @@ service cloud.firestore {
     
     // App Stats (aggregate ratings)
     match /appStats/{statId} {
+      // Totals may only change by exactly one 1-5 star rating at a time, the way
+      // rating-system.js records it. They can't be reset, edited or deleted.
+      function statKeys() {
+        return request.resource.data.keys().hasOnly(
+          ['totalRatings', 'sumRatings', 'averageRating', 'distribution']);
+      }
+      function isStar(n) {
+        return n is number && n in [1, 2, 3, 4, 5];
+      }
+      function averageMatches() {
+        return request.resource.data.averageRating * request.resource.data.totalRatings
+          - request.resource.data.sumRatings < 0.001
+          && request.resource.data.averageRating * request.resource.data.totalRatings
+          - request.resource.data.sumRatings > -0.001;
+      }
+      function addsOneTo(star) {
+        return request.resource.data.distribution.diff(resource.data.get('distribution', {}))
+            .affectedKeys().hasOnly([star])
+          && request.resource.data.distribution[star]
+            == resource.data.get('distribution', {}).get(star, 0) + 1;
+      }
+
       allow read: if true; // Anyone can see aggregate stats
-      allow write: if true; // Allow writes for aggregate stats (controlled by transactions)
+      allow create: if statId == 'ratings' && statKeys() && averageMatches()
+        && request.resource.data.totalRatings == 1
+        && isStar(request.resource.data.sumRatings)
+        && request.resource.data.distribution[string(request.resource.data.sumRatings)] == 1;
+      allow update: if statId == 'ratings' && statKeys() && averageMatches()
+        && request.resource.data.totalRatings == resource.data.totalRatings + 1
+        && isStar(request.resource.data.sumRatings - resource.data.sumRatings)
+        && addsOneTo(string(request.resource.data.sumRatings - resource.data.sumRatings));
+      allow delete: if false;
     }
     
     // Default deny all other paths
