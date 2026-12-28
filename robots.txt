@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://aba-mastery.vercel.app/sitemap.xml

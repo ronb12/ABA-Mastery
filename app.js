@@ -223,14 +223,13 @@ function switchView(viewName) {
             studyGroupsManager.displayStudyGroupsView();
         }
     } else if (viewName === 'success-rates') {
-        // Load success rates asynchronously
-        setTimeout(() => {
-            if (typeof examPassTracker !== 'undefined') {
-                examPassTracker.displayPassRateDashboard().catch(err => {
-                    console.error('Error loading success rates:', err);
-                });
-            }
-        }, 100);
+        // The HTML fallback is available to guests and when Firebase is offline.
+        const tracker = window.abaExamPassTracker;
+        if (tracker?.currentUser) {
+            tracker.displayPassRateDashboard().catch(error => {
+                console.warn('Optional account pass-rate dashboard unavailable:', error);
+            });
+        }
     }
 }
 
@@ -740,12 +739,12 @@ function handleExamModeChange() {
         startBtn.textContent = 'Start Practice Quiz';
     } else if (examMode === 'bcba') {
         customSettings.style.display = 'none';
-        helpText.textContent = 'Full-length BCBA simulation: 100 questions, 2-hour timer, all difficulty levels';
-        startBtn.textContent = 'Start BCBA Exam';
+        helpText.textContent = 'Short BCBA drill: 100 practice questions, 2-hour timer.';
+        startBtn.textContent = 'Start BCBA Drill';
     } else if (examMode === 'bcaba') {
         customSettings.style.display = 'none';
-        helpText.textContent = 'Full-length BCaBA simulation: 65 questions, 1.5-hour timer, all difficulty levels';
-        startBtn.textContent = 'Start BCaBA Exam';
+        helpText.textContent = 'Short BCaBA drill: 65 practice questions, 90-minute timer.';
+        startBtn.textContent = 'Start BCaBA Drill';
     }
 }
 
@@ -756,13 +755,13 @@ function startPracticeExam() {
     let count, examDuration, isFullExam = false;
     
     if (examMode === 'bcba') {
-        // Full-length BCBA exam: 100 questions, 2 hours
+        // Short BCBA drill: 100 questions, 2 hours
         count = 100;
         examDuration = 120 * 60 * 1000; // 2 hours in milliseconds
         isFullExam = true;
         questions = shuffle(questions).slice(0, count);
     } else if (examMode === 'bcaba') {
-        // Full-length BCaBA exam: 65 questions, 1.5 hours
+        // Short BCaBA drill: 65 questions, 1.5 hours
         count = 65;
         examDuration = 90 * 60 * 1000; // 1.5 hours in milliseconds
         isFullExam = true;
@@ -818,6 +817,7 @@ function startPracticeExam() {
 function displayQuestion() {
     const state = appData.quizState;
     const question = state.questions[state.currentIndex];
+    delete state.selectedAnswer;
     
     document.getElementById('question-number').textContent = 
         `Question ${state.currentIndex + 1} of ${state.questions.length}`;
@@ -847,6 +847,7 @@ function displayQuestion() {
     // Update buttons
     document.getElementById('prev-question').disabled = state.currentIndex === 0;
     document.getElementById('explanation-container').style.display = 'none';
+    if (state.answers[state.currentIndex] !== null) showPracticeFeedback(state.answers[state.currentIndex]);
     document.getElementById('submit-answer').style.display = 
         state.answers[state.currentIndex] === null ? 'inline-flex' : 'none';
     document.getElementById('next-question').style.display = 
@@ -861,16 +862,15 @@ function selectAnswer(index) {
     if (state.answers[state.currentIndex] !== null) return; // Already answered
     
     document.querySelectorAll('.answer-option').forEach(btn => {
-        btn.classList.remove('selected');
+        btn.classList.toggle('selected', Number(btn.dataset.index) === index);
     });
-    
-    event.target.classList.add('selected');
     state.selectedAnswer = index;
 }
 
 // Submit answer
 function submitAnswer() {
     const state = appData.quizState;
+    if (state.answers[state.currentIndex] !== null) return;
     if (state.selectedAnswer === undefined) {
         alert('Please select an answer');
         return;
@@ -882,24 +882,8 @@ function submitAnswer() {
     const isCorrect = state.selectedAnswer === question.correctAnswer;
     if (isCorrect) state.correctCount++;
     
-    // Show correct/incorrect
-    document.querySelectorAll('.answer-option').forEach((btn, index) => {
-        if (index === question.correctAnswer) {
-            btn.classList.add('correct');
-        } else if (index === state.selectedAnswer && !isCorrect) {
-            btn.classList.add('incorrect');
-        }
-        btn.style.pointerEvents = 'none';
-    });
-    
-    // Show explanation
-    const explanationDiv = document.getElementById('explanation-container');
-    explanationDiv.innerHTML = `
-        <h4>${isCorrect ? '✓ Correct!' : '✗ Incorrect'}</h4>
-        <p>${question.explanation}</p>
-    `;
-    explanationDiv.style.display = 'block';
-    
+    showPracticeFeedback(state.selectedAnswer);
+
     // Update user data
     appData.userData.questionsAnswered++;
     if (isCorrect) appData.userData.correctAnswers++;
@@ -914,6 +898,61 @@ function submitAnswer() {
         state.currentIndex === state.questions.length - 1 ? 'inline-flex' : 'none';
     
     delete state.selectedAnswer;
+}
+
+// Render feedback without changing quiz statistics (also used when navigating back).
+function showPracticeFeedback(selectedAnswer) {
+    const state = appData.quizState;
+    const question = state.questions[state.currentIndex];
+    document.querySelectorAll('.answer-option').forEach((btn, index) => {
+        btn.classList.toggle('correct', index === question.correctAnswer);
+        btn.classList.toggle('incorrect', index === selectedAnswer && index !== question.correctAnswer);
+        btn.disabled = true;
+    });
+    const panel = document.getElementById('explanation-container');
+    const heading = document.createElement('h4');
+    heading.textContent = selectedAnswer === question.correctAnswer ? '✓ Correct!' : '✗ Incorrect';
+    const explanation = document.createElement('p');
+    explanation.textContent = question.explanation || 'No explanation is available for this item.';
+    panel.replaceChildren(heading, explanation);
+    panel.style.display = 'block';
+}
+
+function syncQuizProgress(reason) {
+    // Account sync must never prevent a guest from seeing their score.
+    Promise.resolve().then(() => window.abaCloudSync?.pushToCloud(reason))
+        .catch(error => console.warn('Optional progress sync unavailable:', error));
+}
+
+function reviewQuiz() {
+    const state = appData.quizState;
+    const results = document.getElementById('practice-results');
+    if (!state || !results) return;
+    let section = document.getElementById('practice-answer-review');
+    if (!section) {
+        section = document.createElement('section');
+        section.id = 'practice-answer-review';
+        section.tabIndex = -1;
+        const heading = document.createElement('h3');
+        heading.textContent = 'Answer Review';
+        const list = document.createElement('ol');
+        state.questions.forEach((question, index) => {
+            const item = document.createElement('li');
+            const prompt = document.createElement('strong');
+            prompt.textContent = question.question;
+            const answer = document.createElement('p');
+            const selected = state.answers[index];
+            answer.textContent = 'Your answer: ' + (selected === null ? 'Unanswered' : question.options[selected])
+                + ' · Correct answer: ' + question.options[question.correctAnswer];
+            const detail = document.createElement('p');
+            detail.textContent = question.explanation || 'No explanation is available for this item.';
+            item.append(prompt, answer, detail);
+            list.append(item);
+        });
+        section.append(heading, list);
+        results.append(section);
+    }
+    section.focus();
 }
 
 // Next question
@@ -949,11 +988,6 @@ function finishQuiz() {
     }
     saveUserData();
     
-    // Sync to cloud after quiz completion
-    if (typeof cloudSync !== 'undefined') {
-        cloudSync.pushToCloud('quiz-completion');
-    }
-    
     document.getElementById('practice-quiz').style.display = 'none';
     const resultsDiv = document.getElementById('practice-results');
     
@@ -986,29 +1020,16 @@ function finishQuiz() {
         sectionHTML += '</div></div>';
     }
     
-    // Pass/fail status for full exams (typically 70% to pass)
-    const passingScore = 70;
-    const passed = score >= passingScore;
-    let passFailHTML = '';
-    
-    if (isFullExam) {
-        const examTitle = examMode === 'bcba' ? 'BCBA' : 'BCaBA';
-        passFailHTML = `
-            <div class="pass-fail-banner ${passed ? 'passed' : 'failed'}">
-                ${passed ? '✅ PASS' : '❌ NOT PASSING'} 
-                <span class="pass-fail-detail">(${passingScore}% required)</span>
-            </div>
-            <p class="exam-note">
-                <strong>${examTitle} Practice Exam Results</strong><br>
-                Note: This is a practice exam. Actual exam pass scores are determined by the BACB using scaled scoring.
-            </p>
-        `;
-    }
-    
+    const examTitle = examMode === 'bcba' ? 'BCBA' : 'BCaBA';
+    const scoreNote = isFullExam ? `
+        <p class="exam-note"><strong>${examTitle} timed practice drill</strong><br>
+        This percentage is your score on this drill, not a percentile, BACB pass/fail result, or prediction.</p>
+    ` : '';
+
     resultsDiv.innerHTML = `
-        <h2>${isFullExam ? 'Exam' : 'Quiz'} Complete!</h2>
-        ${passFailHTML}
-        <div class="results-score ${passed && isFullExam ? 'passing' : ''}">${score}%</div>
+        <h2>${isFullExam ? 'Timed Drill' : 'Quiz'} Complete!</h2>
+        ${scoreNote}
+        <div "class="results-score">${score}%</div>
         <div class="results-breakdown">
             <div class="stat-card">
                 <div class="stat-value">${state.correctCount}/${state.questions.length}</div>
@@ -1018,22 +1039,18 @@ function finishQuiz() {
                 <div class="stat-value">${duration} min</div>
                 <div class="stat-label">Time Taken</div>
             </div>
-            ${isFullExam ? `
-                <div class="stat-card">
-                    <div class="stat-value">${Math.round((state.correctCount / state.questions.length) * 100)}</div>
-                    <div class="stat-label">Percentile</div>
-                </div>
-            ` : ''}
+
         </div>
         ${sectionHTML}
         <div class="quiz-actions">
             <button class="btn btn-secondary" onclick="reviewQuiz()">Review Answers</button>
-            <button class="btn btn-primary" onclick="resetPracticeView()">New ${isFullExam ? 'Exam' : 'Quiz'}</button>
+            <button class="btn btn-primary" onclick="resetPracticeView()">New ${isFullExam ? 'Drill' : 'Quiz'}</button>
             <button class="btn btn-secondary" onclick="switchView('home')">Home</button>
         </div>
     `;
     resultsDiv.style.display = 'block';
     updateStats();
+    syncQuizProgress('quiz-completion');
 }
 
 // Reset practice view
@@ -1354,10 +1371,7 @@ function finishScenarioQuiz() {
         </div>
     `;
     
-    // Sync to cloud after scenario quiz completion
-    if (typeof cloudSync !== 'undefined') {
-        cloudSync.pushToCloud('scenario-quiz-completion');
-    }
+    syncQuizProgress('scenario-quiz-completion');
 }
 
 // Review scenario answers
@@ -1381,60 +1395,42 @@ function loadCaseStudies() {
         return;
     }
     
-    // Display case studies
+    const escape = (value) => String(value ?? '').replace(/[&<>"']/g, (ch) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    })[ch]);
+    const text = (value) => typeof value === 'string' && !/^(undefined|null)$/i.test(value.trim())
+        ? value.trim() : '';
+    const caseLink = (doi) => /^10[.][0-9]{4,9}[/][A-Za-z0-9()._:/;-]+$/.test(doi)
+        ? 'https://doi.org/' + doi : '';
+    // Show citations and study prompts, not unverified numeric data or clinical claims.
     container.innerHTML = `
         <div class="case-studies-stats">
-            <p><strong>${caseStudies.length}</strong> peer-reviewed case studies from JABA, JEAB, and other leading journals</p>
+            <p><strong>${caseStudies.length}</strong> research references for guided study. Follow each citation for the authors’ methods and findings.</p>
         </div>
         <div class="case-studies-list">
-            ${caseStudies.map((study, index) => `
-                <div class="case-study-card">
-                    <div class="case-study-header">
-                        <h3>${index + 1}. ${study.title}</h3>
-                        <span class="case-study-category">${study.category}</span>
-                    </div>
-                    <div class="case-study-citation">
-                        <strong>Citation:</strong> ${study.citation}
-                        ${study.doi ? `<br><strong>DOI:</strong> <a href="https://doi.org/${study.doi}" target="_blank">${study.doi}</a>` : ''}
-                        ${study.accessInfo?.openAccess ? '<span class="open-access-badge">✅ Open Access</span>' : ''}
-                    </div>
-                    <div class="case-study-content">
-                        ${study.study ? `
-                            <div class="case-section">
-                                <strong>Study Details:</strong>
-                                <ul>
-                                    <li><strong>Participants:</strong> ${study.study.participants}</li>
-                                    <li><strong>Setting:</strong> ${study.study.setting}</li>
-                                    <li><strong>Problem Behaviors:</strong> ${study.study.problemBehaviors}</li>
-                                    ${study.study.duration ? `<li><strong>Duration:</strong> ${study.study.duration}</li>` : ''}
-                                </ul>
-                            </div>
-                        ` : ''}
-                        ${study.results?.quantitativeData ? `
-                            <div class="case-section">
-                                <strong>Key Results:</strong>
-                                <p>${typeof study.results.quantitativeData === 'string' ? study.results.quantitativeData : JSON.stringify(study.results.quantitativeData, null, 2)}</p>
-                            </div>
-                        ` : ''}
-                        ${study.significance ? `
-                            <div class="case-section">
-                                <strong>Significance:</strong>
-                                <p>${study.significance.clinical || study.significance.theoretical}</p>
-                            </div>
-                        ` : ''}
-                        ${study.keyConcepts ? `
-                            <div class="case-section">
-                                <strong>Key Concepts:</strong> ${study.keyConcepts.join(', ')}
-                            </div>
-                        ` : ''}
-                        ${study.examRelevance ? `
-                            <div class="case-section exam-relevance">
-                                <strong>Exam Relevance:</strong> ${study.examRelevance}
-                            </div>
-                        ` : ''}
-                    </div>
-                </div>
-            `).join('')}
+            ${caseStudies.map((study, index) => {
+                const title = text(study.title) || 'Research reference';
+                const category = text(study.category);
+                const citation = text(study.citation);
+                const doi = text(study.doi);
+                const href = caseLink(doi);
+                const keyConcepts = Array.isArray(study.keyConcepts) ? study.keyConcepts.map(text).filter(Boolean) : [];
+                return `
+                    <article class="case-study-card">
+                        <div class="case-study-header">
+                            <h3>${index + 1}. ${escape(title)}</h3>
+                            ${category ? `<span class="case-study-category">${escape(category)}</span>` : ''}
+                        </div>
+                        <div class="case-study-citation">
+                            ${citation ? `<strong>Citation:</strong> ${escape(citation)}` : ''}
+                            ${href ? `<br><a href="${escape(href)}" target="_blank" rel="noopener noreferrer">Read the source (DOI ${escape(doi)})</a>` : ''}
+                        </div>
+                        <div class="case-study-content">
+                            ${keyConcepts.length ? `<p><strong>Related study topics:</strong> ${escape(keyConcepts.join(', '))}</p>` : ''}
+                            <p><strong>Practice prompt:</strong> What did the authors manipulate and measure? How does the design support their conclusion, and what can it not establish?</p>
+                        </div>
+                    </article>`;
+            }).join('')}
         </div>
     `;
 }
@@ -2384,6 +2380,7 @@ let timerInterval;
 function startTimer() {
     const timerEl = document.getElementById('timer');
     if (!timerEl) return;
+    stopTimer();
     const quizState = appData.quizState;
     let seconds;
     let isCountdown = false;
@@ -2453,8 +2450,9 @@ function stopTimer() {
 // Update start practice to include timer
 const originalStartPractice = startPracticeExam;
 startPracticeExam = function() {
+    const previous = appData.quizState;
     originalStartPractice();
-    startTimer();
+    if (appData.quizState && appData.quizState !== previous) startTimer();
 };
 
 // Update finish quiz to stop timer

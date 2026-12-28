@@ -4,7 +4,7 @@ set -e
 mkdir -p public public/icons public/api
 
 # Main HTML pages only (no test/duplicate HTML)
-for f in index.html landing.html app.html login.html signup.html billing.html about.html privacy.html support.html editorial-policy.html; do
+for f in index.html landing.html app.html login.html signup.html billing.html about.html privacy.html support.html editorial-policy.html terms.html study-practice.html robots.txt sitemap.xml; do
   [ -f "$f" ] && cp "$f" public/
 done
 

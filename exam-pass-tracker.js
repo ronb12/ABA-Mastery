@@ -6,6 +6,7 @@ class ExamPassTracker {
         this.currentUser = null;
         this.firebaseReady =
             typeof firebase !== 'undefined' &&
+            Boolean(firebase.apps?.length) &&
             typeof firebase.auth === 'function' &&
             typeof firebase.firestore === 'function';
 
@@ -16,12 +17,18 @@ class ExamPassTracker {
             return;
         }
 
-        this.db = firebase.firestore();
-        this.auth = firebase.auth();
-
-        this.auth.onAuthStateChanged(user => {
-            this.currentUser = user;
-        });
+        try {
+            this.db = firebase.firestore();
+            this.auth = firebase.auth();
+            this.auth.onAuthStateChanged(user => {
+                this.currentUser = user;
+            });
+        } catch (error) {
+            this.firebaseReady = false;
+            this.db = null;
+            this.auth = null;
+            console.warn('Exam pass tracker is unavailable; use the official BACB information.', error);
+        }
     }
 
     createEmptyStats() {
@@ -434,6 +441,7 @@ class ExamPassTracker {
 
 // Initialize exam pass tracker
 const examPassTracker = new ExamPassTracker();
+if (typeof window !== 'undefined') window.abaExamPassTracker = examPassTracker;
 
 // Export
 if (typeof module !== 'undefined' && module.exports) {

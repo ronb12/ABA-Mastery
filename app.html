@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3565666509316178" crossorigin="anonymous"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="ABA Mastery - Complete exam preparation app for ABA therapist certification">
@@ -417,10 +418,11 @@
                             <label>Exam Mode</label>
                             <select id="exam-mode">
                                 <option value="practice">Custom Practice Quiz</option>
-                                <option value="bcba">Full-Length BCBA Exam (100 questions, 2 hours)</option>
-                                <option value="bcaba">Full-Length BCaBA Exam (65 questions, 1.5 hours)</option>
+                                <option value="bcba">Short BCBA Drill (100 questions, 2 hours)</option>
+                                <option value="bcaba">Short BCaBA Drill (65 questions, 90 minutes)</option>
                             </select>
                             <p class="help-text" id="exam-mode-help">Create a custom practice quiz with your preferred settings</p>
+                            <p class="help-text">Timed drills are shorter than the real exams. See the <a href="https://www.bacb.com/examination-information/" target="_blank" rel="noopener noreferrer">official BACB exam format and scoring</a>.</p>
                         </div>
                         <div id="custom-settings">
                             <div class="form-group">
@@ -579,8 +581,8 @@
                         </div>
                     </div>
                     
-                    <div id="scenario-results" class="practice-results" style="display: none;"></div>
                 </div>
+                <div id="scenario-results" class="practice-results" style="display: none;"></div>
             </section>
 
             <!-- Case Studies View -->
@@ -759,7 +761,9 @@
             <!-- Success Rates View -->
             <section id="success-rates-view" class="view">
                 <div id="pass-rate-dashboard">
-                    <!-- Content will be populated by exam-pass-tracker.js -->
+                    <h2>Exam Pass Rates</h2>
+                    <p>Visit the BACB for official exam pass rates, scoring information, and exam outlines. ABA Mastery practice scores are not certification results or guarantees.</p>
+                    <p><a href="https://www.bacb.com/examination-information/" target="_blank" rel="noopener noreferrer">View official BACB examination statistics</a></p>
                 </div>
             </section>
 
@@ -1071,7 +1075,7 @@
     <!-- <script src="config.js?v=2.0.0"></script> -->
     <!-- <script src="subscription.js?v=2.0.0"></script> -->
     <script src="auth.js?v=2.0.1"></script>
-    <script src="cloud-sync.js?v=2.0.0"></script>
+    <script src="cloud-sync.js?v=2.0.1"></script>
     <script src="ai-study-coach.js?v=2.0.0"></script>
     <script src="adaptive-learning.js?v=2.0.0"></script>
     <script src="ai-study-coach-enhanced.js?v=2.0.0"></script>
@@ -1081,14 +1085,14 @@
     <script src="personalization.js?v=2.0.0"></script>
     <script src="profile-manager.js?v=2.0.0"></script>
     <script src="features-integration.js?v=2.0.0"></script>
-    <script src="app.js?v=2.0.3"></script>
+    <script src="app.js?v=2.0.7"></script>
     <script src="analytics.js?v=2.0.0"></script>
     <script src="app-enhanced-integration.js?v=2.0.1"></script>
     <script src="multimedia-support.js?v=2.0.0"></script>
     <script src="video-explanations.js?v=2.0.0"></script>
     <script src="free-file-storage.js?v=2.0.0"></script>
     <script src="study-groups.js?v=2.0.0"></script>
-    <script src="exam-pass-tracker.js?v=2.0.0"></script>
+    <script src="exam-pass-tracker.js?v=2.0.1"></script>
     
     <!-- HIGH-IMPACT FEATURES (Research-backed for 90-95% pass rates) -->
     <script src="spaced-repetition-system.js?v=2.0.0"></script>
