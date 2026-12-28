@@ -10,13 +10,15 @@ class CloudSync {
         this.syncQueue = [];
         
         // Initialize when auth state changes
-        if (typeof firebase !== 'undefined' && firebase.auth) {
-            firebase.auth().onAuthStateChanged(user => {
-                this.currentUser = user;
-                if (user) {
-                    this.initSync();
-                }
-            });
+        if (typeof firebase !== 'undefined' && firebase.apps?.length && firebase.auth) {
+            try {
+                firebase.auth().onAuthStateChanged(user => {
+                    this.currentUser = user;
+                    if (user) this.initSync();
+                });
+            } catch (error) {
+                console.warn('Cloud sync unavailable; study progress stays on this device.', error);
+            }
         }
     }
     
@@ -322,6 +324,7 @@ class CloudSync {
 
 // Create global instance
 const cloudSync = new CloudSync();
+if (typeof window !== 'undefined') window.abaCloudSync = cloudSync;
 
 // Export for use in other modules
 if (typeof module !== 'undefined' && module.exports) {
