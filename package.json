@@ -13,17 +13,26 @@
     "audit-alignment": "node scripts/audit-bacb-alignment.js",
     "sync-public": "bash scripts/sync-public-from-root.sh"
   },
-  "keywords": ["ABA", "BCBA", "BCaBA", "exam", "preparation", "study"],
+  "keywords": [
+    "ABA",
+    "BCBA",
+    "BCaBA",
+    "exam",
+    "preparation",
+    "study"
+  ],
   "author": "Bradley Virtual Solutions, LLC",
   "license": "ISC",
   "engines": {
     "node": "20.x"
   },
   "dependencies": {
-    "firebase": "^10.7.0",
-    "firebase-tools": "^13.0.0",
-    "firebase-admin": "^11.11.0",
+    "firebase": "13.5.1",
+    "firebase-admin": "14.7.0",
     "stripe": "^14.10.0"
   },
-  "devDependencies": {}
+  "devDependencies": {
+    "firebase-tools": "16.0.1",
+    "picomatch": "^4.0.7"
+  }
 }
